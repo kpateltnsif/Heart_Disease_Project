@@ -2,13 +2,23 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 import pickle
 import pandas as pd
+import os
 
-# ✅ FIRST create app
+# ✅ Create app
 app = FastAPI()
 
-# ✅ THEN load model
-model = pickle.load(open('../models/heart_disease_model.pkl', 'rb'))
-scaler = pickle.load(open('../models/scaler.pkl', 'rb'))
+# ✅ FIX: Absolute paths (works on Render)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+MODEL_PATH = os.path.join(BASE_DIR, '..', 'models', 'heart_disease_model.pkl')
+SCALER_PATH = os.path.join(BASE_DIR, '..', 'models', 'scaler.pkl')
+
+# Load model safely
+with open(MODEL_PATH, 'rb') as f:
+    model = pickle.load(f)
+
+with open(SCALER_PATH, 'rb') as f:
+    scaler = pickle.load(f)
 
 # ✅ Input schema
 class InputData(BaseModel):
@@ -34,7 +44,8 @@ def home():
 # ✅ Prediction route
 @app.post("/predict")
 def predict(data: InputData):
-    
+
+    # Create DataFrame
     input_df = pd.DataFrame([{
         'Age': data.Age,
         'Sex': data.Sex,
@@ -51,7 +62,7 @@ def predict(data: InputData):
         'Thallium': data.Thallium
     }])
 
-    # 🔥 Fix feature mismatch
+    # ✅ Ensure correct feature order
     try:
         input_df = input_df[scaler.feature_names_in_]
     except:
